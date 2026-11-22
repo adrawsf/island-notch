@@ -427,7 +427,7 @@
         const res = await fetch("https://api.github.com/repos/adrawsf/island-notch/releases/latest");
         if (!res.ok) return;
         const release = await res.json();
-        const asset = release.assets?.find((a) => /-setup\.exe$/i.test(a.name));
+        const asset = release.assets?.find((a) => /\.exe$/i.test(a.name));
         if (!asset) return;
         const mb = (asset.size / 1024 / 1024).toLocaleString("id-ID", { maximumFractionDigits: 1 });
         document.querySelectorAll(".download-link").forEach((a) => (a.href = asset.browser_download_url));

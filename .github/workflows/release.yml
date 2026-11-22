@@ -43,7 +43,9 @@ jobs:
           tagName: ${{ github.ref_name }}
           releaseName: Island Notch ${{ github.ref_name }}
           releaseBody: |
-            Unduh `Island Notch_*_x64-setup.exe` di bawah lalu jalankan.
+            Unduh `Island-Notch.exe` di bawah lalu jalankan.
             Windows SmartScreen mungkin memperingatkan karena installer belum ditandatangani: klik "More info" → "Run anyway".
           releaseDraft: true
           includeUpdaterJson: true
+          # Installer is uploaded as Island-Notch.exe (and Island-Notch.exe.sig).
+          assetNamePattern: "Island-Notch[ext]"
