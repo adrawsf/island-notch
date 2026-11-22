@@ -139,6 +139,24 @@ pub fn monitors_list(app: AppHandle) -> Vec<MonitorEntry> {
         .collect()
 }
 
+/// Turns "start at login" on the first time the installed app runs, so the
+/// notch is there after a restart without a trip to the settings. A marker
+/// file remembers it was done, so switching it off later sticks.
+pub fn autostart_default_on(app: &AppHandle) {
+    if cfg!(debug_assertions) {
+        return; // never register a dev build
+    }
+    let Ok(dir) = app.path().app_config_dir() else { return };
+    let marker = dir.join("autostart-default");
+    if marker.exists() {
+        return;
+    }
+    if app.autolaunch().enable().is_ok() {
+        let _ = std::fs::create_dir_all(&dir);
+        let _ = std::fs::write(&marker, b"1");
+    }
+}
+
 #[tauri::command]
 pub fn autostart_enabled(app: AppHandle) -> bool {
     app.autolaunch().is_enabled().unwrap_or(false)

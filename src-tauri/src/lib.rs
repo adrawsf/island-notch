@@ -49,6 +49,7 @@ pub fn run() {
             clipboard::start(app.handle().clone());
             sysmon::start();
             shelf::start(app.handle().clone());
+            settings_window::autostart_default_on(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
