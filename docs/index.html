@@ -8,31 +8,32 @@
   <meta property="og:title" content="Island Notch · Dynamic Island untuk Windows" />
   <meta property="og:description" content="Lagu dengan lirik sinkron, notifikasi, volume per aplikasi, monitor sistem, dan catatan, semuanya di notch." />
   <meta property="og:image" content="shots/tab-media-lyrics.webp" />
-  <meta name="theme-color" content="#1e3236" />
+  <meta name="theme-color" content="#05080f" />
   <link rel="icon" href="icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --ink: #eaf2f2;
-      --soft: rgba(234, 242, 242, 0.7);
-      --dim: rgba(234, 242, 242, 0.48);
-      --line: rgba(255, 255, 255, 0.14);
-      --sun: #f5c518;
-      --sun-ink: #1d1a08;
-      --tint: #6fa3b1;
-      --max: 1240px;
+      /* From the logo: iOS-style blue tile, black pill, green "live" dot */
+      --blue: #0a84ff;
+      --blue-hi: #5aaeff;
+      --blue-deep: #0a3f8c;
+      --green: #34c759;
+      --ink: #eef4ff;
+      --soft: rgba(226, 236, 255, 0.72);
+      --dim: rgba(226, 236, 255, 0.5);
+      --line: rgba(160, 200, 255, 0.14);
+      --max: 1200px;
     }
     * { box-sizing: border-box; }
     html { scroll-behavior: smooth; }
     body {
       margin: 0;
       min-height: 100vh;
-      background: #1e3236;
+      background: #05080f;
       color: var(--ink);
       font-family: "Exo 2", "Segoe UI", system-ui, sans-serif;
-      font-weight: 400;
       font-size: 17px;
       line-height: 1.6;
       overflow-x: hidden;
@@ -41,351 +42,341 @@
     img { display: block; max-width: 100%; height: auto; }
     a { color: inherit; text-decoration: none; }
     button { font: inherit; color: inherit; }
+    :focus-visible { outline: 2px solid var(--blue-hi); outline-offset: 3px; }
 
-    /* ---------- Wallpaper: the thing the glass refracts ---------- */
-    .wall { position: fixed; inset: 0; z-index: -2; pointer-events: none; overflow: hidden;
+    /* ---------- Backdrop: blue light for the glass to bend ---------- */
+    .wall { position: fixed; inset: 0; z-index: -1; pointer-events: none;
       background:
-        radial-gradient(70% 55% at 72% 18%, rgba(152, 190, 196, 0.42), transparent 70%),
-        radial-gradient(55% 50% at 12% 70%, rgba(86, 128, 132, 0.5), transparent 70%),
-        radial-gradient(60% 45% at 90% 95%, rgba(196, 186, 150, 0.16), transparent 70%),
-        linear-gradient(180deg, #3d5d64 0%, #24393e 48%, #142225 100%); }
-    .wall i { position: absolute; border-radius: 50%; filter: blur(2px); }
-    .wall i:nth-child(1) { width: 46vmax; height: 46vmax; right: -12vmax; top: -14vmax; background: radial-gradient(circle at 35% 35%, rgba(214, 232, 230, 0.32), rgba(110, 160, 168, 0.08) 60%, transparent 70%); }
-    .wall i:nth-child(2) { width: 30vmax; height: 30vmax; left: -8vmax; top: 48vh; background: radial-gradient(circle at 60% 40%, rgba(130, 176, 172, 0.3), transparent 68%); }
-    .wall i:nth-child(3) { width: 22vmax; height: 22vmax; left: 46vw; top: 140vh; background: radial-gradient(circle, rgba(245, 197, 24, 0.12), transparent 66%); }
-    /* Fine horizontal lines, like a TV panel */
-    .lines { position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: 0.5;
-      background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.035) 0 1px, transparent 1px 3px); }
+        radial-gradient(55% 45% at 78% 4%, rgba(10, 132, 255, 0.42), transparent 70%),
+        radial-gradient(45% 40% at 8% 38%, rgba(10, 100, 230, 0.24), transparent 70%),
+        radial-gradient(50% 40% at 92% 78%, rgba(40, 110, 255, 0.2), transparent 70%),
+        radial-gradient(30% 25% at 30% 100%, rgba(52, 199, 89, 0.08), transparent 70%),
+        linear-gradient(180deg, #081226 0%, #05080f 55%, #03050a 100%); }
+    .wall::after { content: ""; position: absolute; inset: 0; opacity: 0.05; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
 
     /* ---------- Liquid glass ---------- */
     .glass {
       position: relative;
-      background: linear-gradient(165deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.05) 45%, rgba(255, 255, 255, 0.08));
-      backdrop-filter: blur(26px) saturate(160%);
-      -webkit-backdrop-filter: blur(26px) saturate(160%);
+      background: linear-gradient(160deg, rgba(190, 220, 255, 0.13), rgba(150, 190, 255, 0.04) 45%, rgba(150, 190, 255, 0.07));
+      backdrop-filter: blur(24px) saturate(170%);
+      -webkit-backdrop-filter: blur(24px) saturate(170%);
       box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.32),
-        inset 0 -1px 0 rgba(255, 255, 255, 0.06),
-        inset 0 0 24px rgba(255, 255, 255, 0.04),
-        0 24px 60px -28px rgba(4, 14, 16, 0.75);
+        inset 0 1px 0 rgba(255, 255, 255, 0.24),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.04),
+        0 30px 60px -30px rgba(0, 0, 0, 0.8);
     }
-    /* A brighter rim that catches light on the top-left and bottom-right */
     .glass::before {
-      content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.2px; pointer-events: none;
-      background: linear-gradient(140deg, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.08) 32%, rgba(255, 255, 255, 0.03) 62%, rgba(255, 255, 255, 0.34));
+      content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+      background: linear-gradient(140deg, rgba(255, 255, 255, 0.5), rgba(170, 210, 255, 0.08) 30%, rgba(170, 210, 255, 0.03) 65%, rgba(120, 180, 255, 0.3));
       -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
       -webkit-mask-composite: xor; mask-composite: exclude;
     }
-    .well {
-      background: rgba(8, 20, 22, 0.32);
-      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35), inset 0 -1px 0 rgba(255, 255, 255, 0.07);
-    }
-
-    /* ---------- Top bar ---------- */
-    .top { position: sticky; top: 0; z-index: 30; padding: 18px 20px 0; }
-    .bar { max-width: var(--max); margin: 0 auto; display: flex; align-items: center; gap: 14px; }
-    .dock { display: flex; align-items: center; gap: 14px; padding: 7px; border-radius: 999px; }
-    .round { position: relative; display: grid; place-items: center; width: 50px; height: 50px; flex: none; border-radius: 50%; border: 0; cursor: pointer; }
-    .round svg { width: 20px; height: 20px; }
-    .brand { display: flex; align-items: center; gap: 10px; padding-right: 4px; font-size: 21px; font-weight: 500; letter-spacing: -0.01em; white-space: nowrap; }
-    .brand img { width: 26px; height: 26px; border-radius: 8px; }
-    .brand b { font-weight: 500; color: var(--sun); }
-    .seg { display: flex; gap: 2px; padding: 5px; border-radius: 999px; }
-    .seg a { position: relative; padding: 8px 20px; border-radius: 999px; font-size: 16px; color: var(--soft); transition: color 0.2s; }
-    .seg a:hover { color: var(--ink); }
-    .seg a.on { color: #fff; background: linear-gradient(180deg, rgba(126, 178, 194, 0.7), rgba(86, 138, 154, 0.55)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 4px 14px -6px rgba(0, 0, 0, 0.5); }
-    .bar .spacer { flex: 1; }
-    .today { font-size: 16px; color: var(--soft); white-space: nowrap; }
+    .well { background: rgba(0, 4, 12, 0.45); box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.5), inset 0 -1px 0 rgba(255, 255, 255, 0.06); }
 
     /* ---------- Buttons ---------- */
-    .btn { position: relative; display: inline-flex; align-items: center; gap: 12px; height: 56px; padding: 0 26px 0 8px; border-radius: 999px; border: 0; font-size: 17px; font-weight: 500; cursor: pointer; transition: transform 0.2s ease; }
-    .btn:hover { transform: translateY(-1px); }
-    .btn .disc { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: var(--sun); color: var(--sun-ink); box-shadow: 0 6px 18px -6px rgba(245, 197, 24, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.6); }
-    .btn .disc svg { width: 19px; height: 19px; }
-    .btn small { color: var(--dim); font-size: 14px; }
-    .btn.plain { padding: 0 24px; }
+    .btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 52px; padding: 0 24px; border-radius: 999px; border: 0; font-size: 16.5px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s; }
+    .btn svg { width: 19px; height: 19px; flex: none; }
+    .btn:active { transform: scale(0.98); }
+    .btn-blue { color: #fff; background: linear-gradient(180deg, #2b97ff, var(--blue) 55%, #0670e0); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 12px 30px -10px rgba(10, 132, 255, 0.85); }
+    .btn-blue:hover { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 16px 40px -10px rgba(10, 132, 255, 1); transform: translateY(-1px); }
+    .btn-glass:hover { background: rgba(190, 220, 255, 0.16); }
+    .btn small { font-weight: 400; opacity: 0.75; font-size: 14px; }
+    .btn.sm { height: 42px; padding: 0 18px; font-size: 15px; }
+
+    /* ---------- Top bar ---------- */
+    .top { position: sticky; top: 0; z-index: 30; padding: 14px 20px 0; }
+    .bar { max-width: var(--max); margin: 0 auto; display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 14px; border-radius: 999px; }
+    .brand { display: flex; align-items: center; gap: 10px; margin-right: auto; font-size: 18px; font-weight: 600; white-space: nowrap; }
+    .brand img { width: 30px; height: 30px; border-radius: 8px; }
+    .nav { display: flex; gap: 2px; padding: 4px; border-radius: 999px; }
+    .nav a { padding: 7px 16px; border-radius: 999px; font-size: 15px; color: var(--soft); transition: color 0.2s, background 0.2s; }
+    .nav a:hover { color: var(--ink); }
+    .nav a.on { color: #fff; background: rgba(10, 132, 255, 0.35); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3); }
+    .icon-btn { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; }
+    .icon-btn svg { width: 19px; height: 19px; }
 
     /* ---------- Hero ---------- */
-    .hero { max-width: var(--max); margin: 0 auto; padding: 70px 20px 40px; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 56px; align-items: center; }
-    .tags { font-size: 17px; color: var(--soft); }
-    h1 { margin: 10px 0 0; font-size: clamp(40px, 5.4vw, 68px); line-height: 1.06; font-weight: 500; letter-spacing: -0.015em; }
-    .lede { margin: 20px 0 0; max-width: 46ch; font-size: 17px; font-weight: 300; color: var(--soft); }
-    .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
+    .hero { max-width: var(--max); margin: 0 auto; padding: 70px 20px 30px; text-align: center; }
+    .status { display: inline-flex; align-items: center; gap: 10px; padding: 6px 16px 6px 8px; border-radius: 999px; font-size: 14.5px; color: var(--soft); }
+    .status i { display: inline-block; width: 46px; height: 18px; border-radius: 999px; background: #000; position: relative; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); }
+    .status i::after { content: ""; position: absolute; right: 5px; top: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 10px var(--green); animation: blink 2.4s ease-in-out infinite; }
+    @keyframes blink { 50% { opacity: 0.45; } }
+    h1 { margin: 22px auto 0; max-width: 16ch; font-size: clamp(42px, 7vw, 86px); line-height: 1.02; font-weight: 600; letter-spacing: -0.025em; }
+    h1 em { font-style: normal; color: var(--blue-hi); }
+    .lede { margin: 20px auto 0; max-width: 54ch; font-size: clamp(16.5px, 1.8vw, 19px); font-weight: 300; color: var(--soft); }
+    .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 30px; }
     .fineprint { margin-top: 14px; font-size: 14px; color: var(--dim); }
 
-    /* Desktop with a live notch */
-    .screen { position: relative; aspect-ratio: 16 / 10; border-radius: 26px; padding: 10px; }
-    .display { position: relative; height: 100%; border-radius: 18px; overflow: hidden;
+    /* Interactive desktop: hover the top edge and the notch opens, like the app */
+    .demo { max-width: 1000px; margin: 56px auto 0; }
+    .screen { border-radius: 28px; padding: 10px; }
+    .display { position: relative; aspect-ratio: 16 / 9; border-radius: 19px; overflow: hidden; cursor: default;
       background:
-        radial-gradient(60% 70% at 78% 30%, rgba(200, 222, 218, 0.55), transparent 70%),
-        radial-gradient(70% 60% at 20% 90%, rgba(40, 70, 76, 0.9), transparent 70%),
-        linear-gradient(170deg, #7d9ea3, #3b585e 60%, #1f3236); }
-    .display::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.04) 0 1px, transparent 1px 3px); pointer-events: none; }
-    .ridge { position: absolute; inset: auto 0 0; height: 42%; background: linear-gradient(to top, #18282b, rgba(24, 40, 43, 0.35)); clip-path: polygon(0 52%, 14% 36%, 30% 50%, 47% 24%, 63% 44%, 80% 30%, 100% 46%, 100% 100%, 0 100%); }
-    .taskbar { position: absolute; left: 50%; bottom: 4%; transform: translateX(-50%); display: flex; gap: 8px; padding: 7px 10px; border-radius: 14px; }
-    .taskbar b { width: 20px; height: 20px; border-radius: 6px; background: rgba(255, 255, 255, 0.3); }
-    .taskbar b:nth-child(2) { background: var(--sun); }
-    .live img { position: absolute; left: 50%; top: 0; transform: translateX(-50%) translateY(-6px) scale(0.96); transform-origin: 50% 0; opacity: 0; transition: opacity 0.45s ease, transform 0.7s cubic-bezier(.3, 1.35, .5, 1); }
-    .live img.on { opacity: 1; transform: translateX(-50%); }
-    .caption { margin: 16px 6px 0; min-height: 1.6em; font-size: 15px; color: var(--soft); transition: opacity 0.25s; }
+        radial-gradient(40% 55% at 50% 108%, rgba(130, 200, 255, 0.95), transparent 70%),
+        radial-gradient(62% 70% at 28% 92%, rgba(10, 132, 255, 0.9), transparent 70%),
+        radial-gradient(60% 70% at 76% 88%, rgba(16, 80, 210, 0.95), transparent 70%),
+        radial-gradient(90% 60% at 50% 0%, #0b1f44, transparent 80%),
+        #030a18; }
+    .display .bloom { position: absolute; left: 50%; bottom: -38%; width: 70%; aspect-ratio: 1; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(circle at 50% 30%, rgba(255, 255, 255, 0.55), rgba(90, 174, 255, 0.25) 35%, transparent 62%); filter: blur(4px); }
+    .hot { position: absolute; left: 0; right: 0; top: 0; height: 38%; z-index: 2; padding: 0; border: 0; background: transparent; cursor: pointer; }
+    .taskbar { position: absolute; left: 50%; bottom: 3.5%; transform: translateX(-50%); display: flex; gap: 8px; padding: 7px 10px; border-radius: 14px; }
+    .taskbar b { width: 20px; height: 20px; border-radius: 6px; background: rgba(255, 255, 255, 0.32); }
+    .taskbar b:first-child { background: var(--blue); }
+    .notch img { position: absolute; left: 50%; top: 0; transform: translateX(-50%) scale(0.94); transform-origin: 50% 0; opacity: 0; transition: opacity 0.4s ease, transform 0.6s cubic-bezier(.3, 1.35, .5, 1); pointer-events: none; }
+    .notch img.on { opacity: 1; transform: translateX(-50%); }
+    .hint { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 16px; min-height: 1.6em; font-size: 15px; color: var(--soft); }
+    .hint .dots { display: flex; gap: 6px; }
+    .hint .dots button { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 50%; background: rgba(226, 236, 255, 0.25); cursor: pointer; transition: background 0.2s, width 0.2s; }
+    .hint .dots button.on { width: 22px; border-radius: 999px; background: var(--blue-hi); }
+    .hint span { transition: opacity 0.25s; }
 
     /* ---------- Sections ---------- */
-    section { max-width: var(--max); margin: 0 auto; padding: 70px 20px; scroll-margin-top: 80px; }
-    h2 { margin: 0; font-size: clamp(28px, 3.2vw, 38px); font-weight: 500; letter-spacing: -0.01em; }
-    .sub { margin: 8px 0 0; color: var(--soft); font-weight: 300; max-width: 60ch; }
+    section { max-width: var(--max); margin: 0 auto; padding: 90px 20px 30px; scroll-margin-top: 70px; }
+    .head { max-width: 640px; }
+    .eyebrow { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; letter-spacing: 0.04em; color: var(--blue-hi); }
+    .eyebrow::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
+    h2 { margin: 10px 0 0; font-size: clamp(30px, 3.8vw, 46px); line-height: 1.1; font-weight: 600; letter-spacing: -0.02em; }
+    .sub { margin: 12px 0 0; color: var(--soft); font-weight: 300; }
 
-    /* Feature rail: pick a card, the stage above shows it */
-    .feature { margin-top: 30px; border-radius: 34px; padding: 34px; display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.25fr); gap: 34px; align-items: center; min-height: 440px; }
-    .feature .tags { font-size: 15px; }
-    .feature h3 { margin: 6px 0 0; font-size: clamp(26px, 2.8vw, 36px); line-height: 1.15; font-weight: 500; }
-    .feature p { margin: 14px 0 0; color: var(--soft); font-weight: 300; }
-    .feature ul { margin: 18px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; }
-    .feature li { display: flex; gap: 12px; font-size: 15.5px; color: var(--soft); }
-    .feature li::before { content: ""; flex: none; width: 6px; height: 6px; margin-top: 0.65em; border-radius: 50%; background: var(--tint); }
-    .feature-shot { display: grid; place-items: center; min-height: 360px; border-radius: 24px; padding: 0 18px 22px; }
-    .feature-shot img { animation: rise 0.5s cubic-bezier(.25, 1.2, .5, 1); filter: drop-shadow(0 22px 30px rgba(0, 0, 0, 0.35)); }
-    .feature-text { animation: fade 0.45s ease; }
-    @keyframes rise { from { opacity: 0; transform: translateY(14px) scale(0.98); } }
-    @keyframes fade { from { opacity: 0; transform: translateX(-8px); } }
-
-    .rail { margin: 26px -20px 0; padding: 14px 28px 10px; display: flex; gap: 22px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
-    .rail::-webkit-scrollbar { display: none; }
-    .tile { flex: none; width: 220px; scroll-snap-align: start; border: 0; padding: 0; background: none; cursor: pointer; text-align: center; }
-    .tile .face { display: grid; place-items: start center; height: 150px; border-radius: 20px; padding: 0 12px 10px; overflow: hidden; transition: transform 0.25s ease; }
-    .tile .face img { width: 100%; max-height: 100%; object-fit: contain; object-position: top; }
-    .tile span { display: block; margin-top: 12px; font-size: 18px; color: var(--soft); transition: color 0.2s; }
-    .tile:hover .face { transform: translateY(-3px); }
-    .tile[aria-pressed="true"] .face { outline: 3px solid rgba(255, 255, 255, 0.92); outline-offset: 4px; }
-    .tile[aria-pressed="true"] span { color: #fff; }
-    .tile:focus-visible { outline: none; }
-    .tile:focus-visible .face { outline: 3px solid var(--sun); outline-offset: 4px; }
+    /* Features: a tab bar like the notch's own, and a stage */
+    .tabs { margin-top: 34px; display: flex; gap: 4px; padding: 6px; border-radius: 22px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tab { flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 86px; padding: 10px 10px 8px; border: 0; border-radius: 16px; background: none; color: var(--soft); font-size: 13.5px; cursor: pointer; scroll-snap-align: center; transition: color 0.2s, background 0.2s; }
+    .tab svg { width: 21px; height: 21px; }
+    .tab:hover { color: var(--ink); background: rgba(190, 220, 255, 0.06); }
+    .tab[aria-selected="true"] { color: #fff; background: linear-gradient(180deg, rgba(43, 151, 255, 0.55), rgba(10, 132, 255, 0.32)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35); }
+    .stage { margin-top: 14px; border-radius: 32px; padding: 32px; display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.3fr); gap: 34px; align-items: center; min-height: 450px; }
+    .stage .count { font-size: 14px; color: var(--dim); font-variant-numeric: tabular-nums; }
+    .stage h3 { margin: 6px 0 0; font-size: clamp(25px, 2.6vw, 34px); line-height: 1.15; font-weight: 600; letter-spacing: -0.01em; }
+    .stage p { margin: 14px 0 0; color: var(--soft); font-weight: 300; }
+    .stage ul { margin: 18px 0 0; padding: 0; list-style: none; display: grid; gap: 9px; }
+    .stage li { display: flex; gap: 12px; font-size: 15.5px; color: var(--soft); }
+    .stage li::before { content: ""; flex: none; width: 6px; height: 6px; margin-top: 0.68em; border-radius: 50%; background: var(--blue-hi); }
+    .stage-nav { display: flex; gap: 8px; margin-top: 26px; }
+    .stage-nav button { width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%; cursor: pointer; }
+    .stage-nav svg { width: 18px; height: 18px; }
+    .shot { display: grid; place-items: start center; min-height: 380px; border-radius: 24px; padding: 0 18px 22px; overflow: hidden; }
+    .shot img { filter: drop-shadow(0 24px 30px rgba(0, 0, 0, 0.45)); }
+    .in-text { animation: fade 0.4s ease; }
+    .in-shot { animation: drop 0.55s cubic-bezier(.25, 1.25, .5, 1); }
+    @keyframes fade { from { opacity: 0; transform: translateY(6px); } }
+    @keyframes drop { from { opacity: 0; transform: translateY(-14px) scale(0.97); } }
 
     /* Small states */
-    .pills { margin-top: 30px; border-radius: 30px; padding: 30px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
-    .pill { display: flex; flex-direction: column; align-items: center; gap: 14px; }
-    .pill .slot { width: 100%; height: 96px; display: grid; place-items: start center; border-radius: 20px; overflow: hidden; }
-    .pill span { font-size: 15px; color: var(--soft); text-align: center; }
+    .pills { margin-top: 34px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+    .pill { border-radius: 24px; padding: 12px 12px 16px; }
+    .pill .slot { height: 92px; display: grid; place-items: start center; border-radius: 16px; overflow: hidden; }
+    .pill > b { display: block; margin: 14px 4px 0; font-size: 16px; font-weight: 600; }
+    .pill > span { display: block; margin: 2px 4px 0; font-size: 14.5px; font-weight: 300; color: var(--soft); }
 
-    /* Windows */
-    .windows { margin-top: 30px; display: grid; grid-template-columns: 1.55fr 1fr; gap: 22px; }
-    .win { border-radius: 30px; padding: 22px; display: flex; flex-direction: column; }
-    .win .frame { flex: 1; display: grid; place-items: center; border-radius: 20px; padding: 22px; }
+    .windows { margin-top: 16px; display: grid; grid-template-columns: 1.55fr 1fr; gap: 16px; }
+    .win { border-radius: 28px; padding: 14px 14px 22px; display: flex; flex-direction: column; }
+    .win .frame { flex: 1; display: grid; place-items: center; border-radius: 18px; padding: 22px; }
     .win .frame img { border-radius: 14px; }
-    .win h3 { margin: 18px 4px 0; font-size: 20px; font-weight: 500; }
-    .win p { margin: 4px 4px 0; color: var(--soft); font-weight: 300; font-size: 15.5px; }
+    .win > b { display: block; margin: 16px 8px 0; font-size: 18px; font-weight: 600; }
+    .win > span { display: block; margin: 2px 8px 0; color: var(--soft); font-weight: 300; font-size: 15px; }
 
-    /* Facts */
-    .facts { margin-top: 30px; border-radius: 30px; display: grid; grid-template-columns: repeat(4, 1fr); }
-    .fact { padding: 28px 28px 30px; }
+    .facts { margin-top: 16px; border-radius: 28px; display: grid; grid-template-columns: repeat(4, 1fr); }
+    .fact { padding: 26px 26px 28px; }
     .fact + .fact { border-left: 1px solid var(--line); }
-    .fact b { display: block; font-size: 34px; font-weight: 500; letter-spacing: -0.01em; }
-    .fact span { display: block; margin-top: 4px; color: var(--soft); font-weight: 300; font-size: 15px; }
+    .fact b { display: block; font-size: 32px; font-weight: 600; letter-spacing: -0.01em; }
+    .fact span { display: block; margin-top: 2px; color: var(--soft); font-weight: 300; font-size: 15px; }
 
-    /* Download */
-    .get { border-radius: 36px; padding: 44px; display: grid; grid-template-columns: auto 1fr auto; gap: 30px; align-items: center; }
-    .get .icon { width: 92px; height: 92px; border-radius: 26px; padding: 10px; }
-    .get .icon img { border-radius: 18px; }
-    .get h2 { font-size: clamp(26px, 3vw, 34px); }
-    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-    .chips span { padding: 5px 14px; border-radius: 999px; font-size: 14px; color: var(--soft); }
-    .note { margin: 22px 0 0; font-size: 14.5px; color: var(--dim); max-width: 80ch; }
-    .note b { color: var(--soft); font-weight: 500; }
+    /* Get started */
+    .steps { margin-top: 34px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; counter-reset: step; }
+    .step { border-radius: 26px; padding: 26px; counter-increment: step; }
+    .step::after { content: counter(step); position: absolute; top: 22px; right: 24px; font-size: 44px; font-weight: 700; line-height: 1; color: rgba(90, 174, 255, 0.22); }
+    .step > b { display: block; font-size: 19px; font-weight: 600; padding-right: 40px; }
+    .step p { margin: 8px 0 0; color: var(--soft); font-weight: 300; font-size: 15.5px; }
+    kbd { padding: 1px 7px; border-radius: 6px; font: 500 13.5px "Exo 2", sans-serif; background: rgba(190, 220, 255, 0.1); box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.12); }
+    .get { margin-top: 16px; border-radius: 32px; padding: 34px; display: grid; grid-template-columns: auto 1fr auto; gap: 26px; align-items: center; overflow: hidden; }
+    .get::after { content: ""; position: absolute; right: -10%; top: -60%; width: 60%; height: 220%; background: radial-gradient(closest-side, rgba(10, 132, 255, 0.28), transparent); pointer-events: none; }
+    .get img { width: 84px; height: 84px; border-radius: 22px; box-shadow: 0 16px 40px -12px rgba(10, 132, 255, 0.8); }
+    .get h3 { margin: 0; font-size: clamp(24px, 2.6vw, 30px); font-weight: 600; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .chips span { padding: 4px 12px; border-radius: 999px; font-size: 13.5px; color: var(--soft); }
+    .get .btn { position: relative; z-index: 1; }
 
-    footer { max-width: var(--max); margin: 0 auto; padding: 30px 20px 50px; display: flex; flex-wrap: wrap; gap: 10px 24px; justify-content: space-between; color: var(--dim); font-size: 14.5px; }
+    footer { max-width: var(--max); margin: 60px auto 0; padding: 26px 20px 46px; display: flex; flex-wrap: wrap; gap: 10px 24px; justify-content: space-between; color: var(--dim); font-size: 14.5px; border-top: 1px solid var(--line); }
     footer a { color: var(--soft); }
     footer a:hover { color: var(--ink); }
 
+    .reveal { opacity: 0; transform: translateY(24px); transition: opacity 0.7s ease, transform 0.7s cubic-bezier(.2, .8, .2, 1); }
+    .reveal.in { opacity: 1; transform: none; }
+
     /* ---------- Small screens ---------- */
-    @media (max-width: 1000px) {
-      .hero { grid-template-columns: 1fr; padding-top: 44px; gap: 40px; }
-      .hero > :first-child { order: 1; }
-      .feature { grid-template-columns: 1fr; padding: 24px; min-height: 0; }
-      .feature-shot { min-height: 0; order: -1; }
+    @media (max-width: 960px) {
+      .stage { grid-template-columns: 1fr; padding: 22px; min-height: 0; gap: 22px; }
+      .shot { min-height: 0; order: -1; }
       .pills { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .windows { grid-template-columns: 1fr; }
+      .windows, .steps { grid-template-columns: 1fr; }
       .facts { grid-template-columns: repeat(2, 1fr); }
       .fact:nth-child(3) { border-left: 0; }
       .fact:nth-child(n + 3) { border-top: 1px solid var(--line); }
-      .get { grid-template-columns: 1fr; text-align: left; padding: 30px; }
+      .get { grid-template-columns: auto 1fr; }
+      .get .btn { grid-column: 1 / -1; }
     }
-    @media (max-width: 720px) {
-      .top { padding: 12px 16px 0; }
-      .seg, .today, .bar .home { display: none; }
-      .dock { padding: 5px 16px 5px 5px; }
-      .round { width: 44px; height: 44px; }
-      .hero, section { padding-left: 16px; padding-right: 16px; }
-      .rail { margin: 22px -16px 0; padding-left: 16px; padding-right: 16px; gap: 16px; }
-      .tile { width: 172px; }
-      .tile .face { height: 118px; }
-      .pills { grid-template-columns: 1fr; padding: 20px; }
+    @media (max-width: 680px) {
+      .top { padding: 10px 12px 0; }
+      .nav { display: none; }
+      .bar .btn span { display: none; }
+      .hero { padding-top: 46px; }
+      .hero .actions .btn { width: 100%; }
+      section { padding: 70px 16px 20px; }
+      .hero { padding-left: 16px; padding-right: 16px; }
+      .pills { grid-template-columns: 1fr; }
       .facts { grid-template-columns: 1fr; }
       .fact + .fact { border-left: 0; border-top: 1px solid var(--line); }
-      .btn { width: 100%; }
-      .screen { border-radius: 18px; padding: 6px; }
+      .screen { padding: 6px; border-radius: 18px; }
       .display { border-radius: 13px; }
+      .get { grid-template-columns: 1fr; padding: 26px; }
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation: none !important; transition: none !important; }
+      .reveal { opacity: 1; transform: none; }
     }
   </style>
 </head>
 <body>
-  <div class="wall" aria-hidden="true"><i></i><i></i><i></i></div>
-  <div class="lines" aria-hidden="true"></div>
+  <div class="wall" aria-hidden="true"></div>
 
   <header class="top">
-    <div class="bar">
-      <div class="dock glass">
-        <a class="round well home" href="#top" aria-label="Ke atas">
-          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11.3 3.2a1 1 0 0 1 1.4 0l7.6 7.1c.4.4.7.9.7 1.5V19a2 2 0 0 1-2 2h-3.5v-5.5h-7V21H5a2 2 0 0 1-2-2v-7.2c0-.6.3-1.1.7-1.5l7.6-7.1Z"/></svg>
-        </a>
-        <a class="brand" href="#top"><img src="icon.png" alt="" width="26" height="26" />island<b>notch</b></a>
-        <nav class="seg well" id="seg">
-          <a href="#fitur" data-for="fitur">Fitur</a>
-          <a href="#tampilan" data-for="tampilan">Tampilan</a>
-          <a href="#unduh" data-for="unduh">Unduh</a>
-        </nav>
-      </div>
-      <div class="spacer"></div>
-      <span class="today" id="today"></span>
-      <a class="round glass" href="https://github.com/adrawsf/island-notch" aria-label="Kode sumber di GitHub">
+    <div class="bar glass">
+      <a class="brand" href="#top"><img src="icon.png" alt="" width="30" height="30" />Island Notch</a>
+      <nav class="nav well" id="nav">
+        <a href="#fitur" data-for="fitur">Fitur</a>
+        <a href="#tampilan" data-for="tampilan">Tampilan</a>
+        <a href="#mulai" data-for="mulai">Mulai</a>
+      </nav>
+      <a class="icon-btn glass" href="https://github.com/adrawsf/island-notch" aria-label="Kode sumber di GitHub">
         <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.3-3.4-1.3-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.6 2.4 1.1 3 .9.1-.7.4-1.1.6-1.4-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1a9.6 9.6 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.3 4.7-4.6 5 .4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2Z"/></svg>
       </a>
-      <a class="round glass download-link" href="https://github.com/adrawsf/island-notch/releases/latest" aria-label="Unduh installer">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 20h14"/></svg>
+      <a class="btn btn-blue sm download-link" href="https://github.com/adrawsf/island-notch/releases/latest" aria-label="Unduh">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 20h14"/></svg>
+        <span>Unduh</span>
       </a>
     </div>
   </header>
 
   <main id="top">
-    <!-- Hero -->
+    <!-- ===== Hero ===== -->
     <div class="hero">
-      <div>
+      <span class="status glass"><i aria-hidden="true"></i>Gratis untuk Windows 10 &amp; 11</span>
+      <h1>Dynamic Island, <em>di Windows</em>.</h1>
+      <p class="lede">Lagu dan liriknya, notifikasi, volume tiap aplikasi, dan catatan, semuanya di bagian atas layar. Kecil saat diam, terbuka saat kursor mendekat.</p>
+      <div class="actions">
+        <a class="btn btn-blue download-link" href="https://github.com/adrawsf/island-notch/releases/latest">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.1 10.4 4v7.2H3V5.1Zm8.3-1.2L21 2.5v8.7h-9.7V3.9ZM3 12.6h7.4v7.3L3 18.9v-6.3Zm8.3 0H21v8.8l-9.7-1.4v-7.4Z"/></svg>
+          Unduh untuk Windows <small class="download-meta"></small>
+        </a>
+        <a class="btn btn-glass glass" href="#fitur">Lihat fitur</a>
+      </div>
+      <p class="fineprint download-version">Installer 64-bit · update otomatis dari dalam aplikasi</p>
+
+      <div class="demo">
         <div class="screen glass">
-          <div class="display">
-            <div class="ridge"></div>
-            <div class="taskbar glass" aria-hidden="true"><b></b><b></b><b></b><b></b></div>
-            <div class="live" id="live" aria-live="polite">
-              <img src="shots/pill-lyrics.webp" width="272" height="68" alt="Notch kecil menampilkan baris lirik yang sedang dinyanyikan" data-caption="Lirik yang sedang dinyanyikan, langsung di notch." />
-              <img src="shots/toast.webp" width="405" height="92" alt="Notifikasi WhatsApp di notch" data-caption="Notifikasi masuk sebentar, lengkap dengan ikon aplikasinya." />
-              <img src="shots/tab-media-lyrics.webp" width="632" height="231" alt="Notch terbuka di tab Media" data-caption="Arahkan kursor ke atas layar, notch terbuka." />
-              <img src="shots/pill-widgets.webp" width="350" height="68" alt="Notch kecil dengan jam, tanggal, CPU, dan baterai" data-caption="Tidak ada lagu? Jam, tanggal, CPU, dan baterai." />
+          <div class="display" id="display">
+            <div class="bloom"></div>
+            <div class="taskbar glass" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></div>
+            <div class="notch" id="notch" aria-live="polite">
+              <img data-state="lyrics" src="shots/pill-lyrics.webp" width="272" height="68" alt="Notch kecil menampilkan baris lirik" data-caption="Lirik ikut berjalan di notch kecil." />
+              <img data-state="toast" src="shots/toast.webp" width="405" height="92" alt="Notifikasi WhatsApp di notch" data-caption="Notifikasi masuk sebentar, lalu menyingkir." />
+              <img data-state="widgets" src="shots/pill-widgets.webp" width="350" height="68" alt="Notch kecil dengan jam, CPU, dan baterai" data-caption="Tanpa lagu: jam, tanggal, CPU, baterai." />
+              <img data-state="open" src="shots/tab-media-lyrics.webp" width="632" height="231" alt="Notch terbuka di tab Media" data-caption="Kursor di atas layar, notch terbuka." />
             </div>
+            <button class="hot" id="hot" type="button" aria-label="Buka notch"></button>
           </div>
         </div>
-        <p class="caption" id="caption"></p>
-      </div>
-
-      <div>
-        <div class="tags">Windows 10 · 11 · Gratis</div>
-        <h1>Dynamic Island, sekarang di Windows</h1>
-        <p class="lede">Bagian atas layarmu jadi tempat lagu, lirik, notifikasi, volume, dan catatan. Kecil saat diam, terbuka saat kursor mendekat, dan tembus klik selebihnya.</p>
-        <div class="actions">
-          <a class="btn glass download-link" href="https://github.com/adrawsf/island-notch/releases/latest">
-            <span class="disc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 20h14"/></svg></span>
-            <span>Unduh <small class="download-meta"></small></span>
-          </a>
-          <a class="btn plain glass" href="#fitur">Lihat fitur</a>
-        </div>
-        <p class="fineprint download-version">Installer 64-bit · update otomatis dari dalam aplikasi</p>
+        <div class="hint"><div class="dots" id="dots"></div><span id="caption"></span></div>
       </div>
     </div>
 
-    <!-- Features -->
+    <!-- ===== Features ===== -->
     <section id="fitur">
-      <h2>Fitur</h2>
-      <p class="sub">Sepuluh tab, satu gerakan kursor. Pilih salah satu.</p>
+      <div class="head reveal">
+        <span class="eyebrow">10 tab</span>
+        <h2>Semua yang sering kamu cari, satu gerakan kursor.</h2>
+        <p class="sub">Pilih tab di bawah, persis seperti di notch-nya.</p>
+      </div>
 
-      <div class="feature glass" id="feature" aria-live="polite"></div>
+      <div class="tabs glass reveal" id="tabs" role="tablist" aria-label="Fitur"></div>
+      <div class="stage glass reveal" id="stage" role="tabpanel" aria-live="polite"></div>
 
-      <div class="rail" id="rail" role="toolbar" aria-label="Daftar fitur"></div>
-
-      <!-- Feature content; the script builds the rail and the stage from these. -->
-      <div hidden id="features">
-        <article data-shot="shots/tab-media-lyrics.webp" data-w="632" data-h="231" data-name="Media">
-          <div class="tags">Musik , Lirik</div>
-          <h3>Lagu yang sedang diputar, dengan lirik sinkron</h3>
+      <!-- Feature content; the script builds the tab bar and the stage from these. -->
+      <template id="features">
+        <article data-name="Media" data-icon="music" data-shot="shots/tab-media-lyrics.webp" data-w="632" data-h="231">
+          <h3>Lagu yang diputar, dengan lirik sinkron</h3>
           <p>Spotify, YouTube Music, Apple Music, atau pemutar lain. Cover, kontrol, dan progresnya ada di notch.</p>
           <ul><li>Lirik dari LRCLIB, NetEase, Kugou, QQ Music, dan Genius</li><li>Romanisasi lirik Jepang, Korea, dan Mandarin</li><li>Scroll di notch untuk mengubah volume pemutar</li><li>Video di browser diabaikan, notch tetap ke lagumu</li></ul>
         </article>
-        <article data-shot="shots/tab-notifications.webp" data-w="572" data-h="374" data-name="Notifikasi">
-          <div class="tags">Windows , Jangan ganggu</div>
-          <h3>Notifikasi Windows, dikelompokkan per aplikasi</h3>
-          <p>Chat, email, dan pengingat tampil sebentar di notch lalu disimpan. Klik untuk membuka aplikasinya.</p>
+        <article data-name="Notifikasi" data-icon="bell" data-shot="shots/tab-notifications.webp" data-w="572" data-h="374">
+          <h3>Notifikasi Windows, rapi per aplikasi</h3>
+          <p>Chat, email, dan pengingat tampil sebentar di notch, lalu disimpan. Klik untuk membuka aplikasinya.</p>
           <ul><li>Bisukan aplikasi yang terlalu berisik</li><li>Jangan ganggu: 1 jam, sampai besok, atau ikut Fokus Windows</li><li>Tetap muncul di atas video layar penuh</li></ul>
         </article>
-        <article data-shot="shots/tab-sound.webp" data-w="592" data-h="347" data-name="Suara">
-          <div class="tags">Mixer , Output</div>
+        <article data-name="Suara" data-icon="sound" data-shot="shots/tab-sound.webp" data-w="592" data-h="347">
           <h3>Volume tiap aplikasi tanpa membuka mixer</h3>
-          <p>Kecilkan Discord, keraskan Spotify, atau pindah ke headset dari notch.</p>
+          <p>Kecilkan Discord, keraskan Spotify, atau pindah ke headset langsung dari notch.</p>
           <ul><li>Slider per aplikasi dengan ikon aslinya</li><li>Ganti perangkat output sekali klik</li><li>Mute mikrofon, tandanya muncul di notch</li></ul>
         </article>
-        <article data-shot="shots/tab-system.webp" data-w="652" data-h="376" data-name="Sistem">
-          <div class="tags">CPU , RAM , GPU</div>
+        <article data-name="Sistem" data-icon="pulse" data-shot="shots/tab-system.webp" data-w="652" data-h="376">
           <h3>Kondisi komputer dalam satu tampilan</h3>
           <p>CPU, memori, GPU, dan jaringan dengan grafik 60 detik, plus aplikasi yang paling berat.</p>
           <ul><li>Sisa penyimpanan tiap drive dan baterai</li><li>Peringatan saat CPU atau RAM penuh</li><li>Widget CPU, RAM, unduhan, dan baterai untuk notch kecil</li></ul>
         </article>
-        <article data-shot="shots/tab-clipboard.webp" data-w="592" data-h="334" data-name="Clipboard">
-          <div class="tags">Riwayat , OCR</div>
+        <article data-name="Clipboard" data-icon="clip" data-shot="shots/tab-clipboard.webp" data-w="592" data-h="334">
           <h3>Riwayat salinan, teks maupun gambar</h3>
           <p>Cari, sematkan, lalu klik untuk menempel langsung ke aplikasi sebelumnya.</p>
-          <ul><li>Ambil teks dari bagian mana pun di layar (OCR)</li><li>Shortcut Ctrl+Alt+T</li></ul>
+          <ul><li>Ambil teks dari bagian mana pun di layar (OCR)</li><li>Shortcut <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>T</kbd></li></ul>
         </article>
-        <article data-shot="shots/tab-shelf.webp" data-w="612" data-h="360" data-name="Shelf">
-          <div class="tags">File , Teks , Link</div>
+        <article data-name="Shelf" data-icon="tray" data-shot="shots/tab-shelf.webp" data-w="612" data-h="360">
           <h3>Rak sementara untuk barang yang diseret</h3>
-          <p>Seret file ke notch, pindah jendela, lalu seret keluar lagi ke tempat tujuan.</p>
+          <p>Seret file, teks, atau link ke notch, pindah jendela, lalu seret keluar lagi ke tempat tujuan.</p>
           <ul><li>Thumbnail gambar dan dokumen</li><li>Buka, atau tampilkan di Explorer</li></ul>
         </article>
-        <article data-shot="shots/tab-notes.webp" data-w="612" data-h="320" data-name="Catatan">
-          <div class="tags">Teks , Checklist</div>
+        <article data-name="Catatan" data-icon="note" data-shot="shots/tab-notes.webp" data-w="612" data-h="320">
           <h3>Catatan cepat yang selalu dekat</h3>
-          <p>Tulis ide atau daftar belanja tanpa membuka aplikasi lain. Tersimpan di komputermu sendiri.</p>
+          <p>Tulis ide atau checklist tanpa membuka aplikasi lain. Tersimpan di komputermu sendiri.</p>
         </article>
-        <article data-shot="shots/tab-pomodoro.webp" data-w="612" data-h="254" data-name="Pomodoro">
-          <div class="tags">Fokus , Ambience</div>
+        <article data-name="Pomodoro" data-icon="timer" data-shot="shots/tab-pomodoro.webp" data-w="612" data-h="254">
           <h3>Timer fokus dengan suara hujan</h3>
           <p>Atur waktu fokus dan istirahat. Suara hujan, ombak, api, dan angin dibuat langsung oleh aplikasi.</p>
         </article>
-        <article data-shot="shots/tab-teleprompter.webp" data-w="592" data-h="266" data-name="Prompter">
-          <div class="tags">Rekaman , Meeting</div>
+        <article data-name="Prompter" data-icon="script" data-shot="shots/tab-teleprompter.webp" data-w="592" data-h="266">
           <h3>Naskah tepat di bawah kamera</h3>
           <p>Baca naskah di notch atau di jendela tembus pandang yang tidak ikut terekam saat screen share.</p>
         </article>
-        <article data-shot="shots/tab-home.webp" data-w="632" data-h="314" data-name="Beranda">
-          <div class="tags">Jam , Gambar</div>
+        <article data-name="Beranda" data-icon="home" data-shot="shots/tab-home.webp" data-w="632" data-h="314">
           <h3>Beranda yang kamu susun sendiri</h3>
           <p>Jam besar, jam dunia, gambar atau GIF favorit, dan kucing piksel yang ikut bergoyang saat lagu diputar.</p>
         </article>
-      </div>
+      </template>
     </section>
 
-    <!-- Look -->
+    <!-- ===== Look ===== -->
     <section id="tampilan">
-      <h2>Saat notch mengecil</h2>
-      <p class="sub">Notch kecil berubah sesuai keadaan, lalu kembali tembus klik.</p>
-      <div class="pills glass">
-        <div class="pill"><div class="slot well"><img src="shots/pill-lyrics.webp" width="272" height="68" alt="Notch kecil dengan lirik" loading="lazy" /></div><span>Baris lirik</span></div>
-        <div class="pill"><div class="slot well"><img src="shots/pill-widgets.webp" width="350" height="68" alt="Notch kecil dengan jam dan widget" loading="lazy" /></div><span>Jam, CPU, baterai</span></div>
-        <div class="pill"><div class="slot well"><img src="shots/toast.webp" width="405" height="92" alt="Notifikasi di notch" loading="lazy" /></div><span>Notifikasi masuk</span></div>
-        <div class="pill"><div class="slot well"><img src="shots/pill-dnd.webp" width="188" height="68" alt="Kucing piksel dan tanda Jangan ganggu" loading="lazy" /></div><span>Jangan ganggu</span></div>
+      <div class="head reveal">
+        <span class="eyebrow">Tampilan</span>
+        <h2>Kecil saat diam, tidak pernah menghalangi.</h2>
+        <p class="sub">Notch kecil berubah sesuai keadaan dan tembus klik. Saat ada game atau video layar penuh, ia menyingkir.</p>
       </div>
-
+      <div class="pills">
+        <div class="pill glass reveal"><div class="slot well"><img src="shots/pill-lyrics.webp" width="272" height="68" alt="" loading="lazy" /></div><b>Lirik</b><span>Baris yang sedang dinyanyikan</span></div>
+        <div class="pill glass reveal"><div class="slot well"><img src="shots/pill-widgets.webp" width="350" height="68" alt="" loading="lazy" /></div><b>Widget</b><span>Jam, CPU, baterai, pilih sendiri</span></div>
+        <div class="pill glass reveal"><div class="slot well"><img src="shots/toast.webp" width="405" height="92" alt="" loading="lazy" /></div><b>Notifikasi</b><span>Dengan ikon aplikasinya</span></div>
+        <div class="pill glass reveal"><div class="slot well"><img src="shots/pill-dnd.webp" width="188" height="68" alt="" loading="lazy" /></div><b>Jangan ganggu</b><span>Semua notifikasi ditahan</span></div>
+      </div>
       <div class="windows">
-        <div class="win glass">
+        <div class="win glass reveal">
           <div class="frame well"><img src="shots/settings.webp" width="728" height="528" alt="Jendela Pengaturan" loading="lazy" /></div>
-          <h3>Pengaturan</h3>
-          <p>Monitor, ukuran, bentuk notch atau island, tema, shortcut, dan widget.</p>
+          <b>Pengaturan</b><span>Monitor, ukuran, bentuk notch atau island, tema, shortcut, dan widget.</span>
         </div>
-        <div class="win glass">
+        <div class="win glass reveal">
           <div class="frame well"><img src="shots/miniplayer.webp" width="300" height="299" alt="Mini player dengan lirik" loading="lazy" /></div>
-          <h3>Mini player</h3>
-          <p>Jendela kecil melayang dengan lirik penuh.</p>
+          <b>Mini player</b><span>Jendela kecil melayang dengan lirik penuh.</span>
         </div>
       </div>
-
-      <div class="facts glass">
+      <div class="facts glass reveal">
         <div class="fact"><b>17 MB</b><span>ukuran installer</span></div>
         <div class="fact"><b>±125 MB</b><span>RAM saat diam</span></div>
         <div class="fact"><b>0</b><span>akun, iklan, atau pelacakan</span></div>
@@ -393,20 +384,28 @@
       </div>
     </section>
 
-    <!-- Download -->
-    <section id="unduh">
-      <div class="get glass">
-        <div class="icon well"><img src="icon.png" alt="" width="72" height="72" /></div>
+    <!-- ===== Get started ===== -->
+    <section id="mulai">
+      <div class="head reveal">
+        <span class="eyebrow">Mulai</span>
+        <h2>Siap dalam satu menit.</h2>
+      </div>
+      <div class="steps">
+        <div class="step glass reveal"><b>Unduh installer</b><p><code>Island-Notch.exe</code>, sekitar 17 MB.</p></div>
+        <div class="step glass reveal"><b>Jalankan</b><p>Kalau SmartScreen muncul, klik <b>More info</b> lalu <b>Run anyway</b>. Installer-nya belum memakai sertifikat berbayar.</p></div>
+        <div class="step glass reveal"><b>Arahkan kursor ke atas</b><p>Notch terbuka. Atau tekan <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>N</kbd> dari mana saja.</p></div>
+      </div>
+      <div class="get glass reveal">
+        <img src="icon.png" alt="" width="84" height="84" />
         <div>
-          <h2>Pasang Island Notch</h2>
-          <div class="chips"><span class="well">Windows 10 / 11, 64-bit</span><span class="well">WebView2 (bawaan Windows 11)</span><span class="well">Open source</span></div>
+          <h3>Island Notch</h3>
+          <div class="chips"><span class="well">Windows 10 / 11 · 64-bit</span><span class="well">Nyala saat login</span><span class="well">Open source</span></div>
         </div>
-        <a class="btn glass download-link" href="https://github.com/adrawsf/island-notch/releases/latest">
-          <span class="disc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 20h14"/></svg></span>
-          <span>Unduh <small class="download-meta"></small></span>
+        <a class="btn btn-blue download-link" href="https://github.com/adrawsf/island-notch/releases/latest">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 20h14"/></svg>
+          Unduh <small class="download-meta"></small>
         </a>
       </div>
-      <p class="note"><b>Muncul peringatan SmartScreen?</b> Installer-nya belum ditandatangani sertifikat berbayar. Klik <b>More info</b>, lalu <b>Run anyway</b>. Kode sumbernya bisa dicek di GitHub.</p>
     </section>
   </main>
 
@@ -417,9 +416,6 @@
 
   <script>
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-    // ---------- Today's date, like a TV home screen ----------
-    document.getElementById("today").textContent = new Intl.DateTimeFormat("id-ID", { weekday: "long", day: "numeric", month: "long" }).format(new Date());
 
     // ---------- Download links: the latest release's installer ----------
     (async () => {
@@ -436,61 +432,129 @@
       } catch {}
     })();
 
-    // ---------- Hero: the notch cycles through its states ----------
-    const display = document.querySelector(".display");
-    const live = [...document.querySelectorAll("#live img")];
+    // ---------- Hero: a desktop whose notch reacts like the real one ----------
+    const display = document.getElementById("display");
+    const hot = document.getElementById("hot");
+    const states = [...document.querySelectorAll("#notch img")];
     const caption = document.getElementById("caption");
-    // Shown a bit larger than true scale so the notch stays readable in the mockup.
-    const fit = () => live.forEach((img) => (img.style.width = Math.min(img.getAttribute("width") * (display.clientWidth / 600), display.clientWidth * 0.94) + "px"));
+    const dots = document.getElementById("dots");
+    const OPEN = states.findIndex((s) => s.dataset.state === "open");
+    // Screenshots are 2x; show them a bit larger than true scale so they read well.
+    const fit = () => states.forEach((img) => (img.style.width = Math.min(img.getAttribute("width") * (display.clientWidth / 680), display.clientWidth * 0.92) + "px"));
     fit();
     addEventListener("resize", fit);
-    let current = 0;
-    const show = (i) => {
-      live.forEach((img, k) => img.classList.toggle("on", k === i));
+    const dotButtons = states.map((s, i) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.setAttribute("aria-label", s.alt);
+      b.addEventListener("click", () => { show(i); restart(); });
+      dots.append(b);
+      return b;
+    });
+    let current = -1;
+    function show(i) {
+      if (i === current) return;
+      current = i;
+      states.forEach((img, k) => img.classList.toggle("on", k === i));
+      dotButtons.forEach((b, k) => b.classList.toggle("on", k === i));
       caption.style.opacity = 0;
-      setTimeout(() => { caption.textContent = live[i].dataset.caption; caption.style.opacity = 1; }, 220);
+      setTimeout(() => { caption.textContent = states[i].dataset.caption; caption.style.opacity = 1; }, 180);
+    }
+    let timer, hovering = false;
+    const restart = () => {
+      clearInterval(timer);
+      if (!reduced) timer = setInterval(() => { if (!hovering) show((current + 1) % states.length); }, 3600);
     };
     show(0);
-    if (!reduced) setInterval(() => show((current = (current + 1) % live.length)), 3400);
+    restart();
+    // Hover the top of the screen: the notch opens, leave: it shrinks back.
+    let before = 0;
+    hot.addEventListener("pointerenter", (e) => { if (e.pointerType !== "mouse") return; hovering = true; before = current === OPEN ? 0 : current; show(OPEN); });
+    hot.addEventListener("pointerleave", (e) => { if (e.pointerType !== "mouse") return; hovering = false; show(before); restart(); });
+    hot.addEventListener("click", () => { show(current === OPEN ? 0 : OPEN); restart(); });
 
-    // ---------- Feature rail ----------
-    const articles = [...document.querySelectorAll("#features article")];
-    const rail = document.getElementById("rail");
-    const stage = document.getElementById("feature");
-    const tiles = articles.map((a, i) => {
-      const tile = document.createElement("button");
-      tile.className = "tile";
-      tile.type = "button";
-      tile.innerHTML = `<div class="face glass"><img src="${a.dataset.shot}" alt="" loading="lazy" /></div><span>${a.dataset.name}</span>`;
-      tile.addEventListener("click", () => pick(i));
-      rail.append(tile);
-      return tile;
+    // ---------- Features: tab bar + stage ----------
+    const ICONS = {
+      music: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+      bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
+      sound: '<path d="M2 10v3M6 6v11M10 3v18M14 8v7M18 5v13M22 10v3"/>',
+      pulse: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
+      clip: '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M8 11h8M8 15h5"/>',
+      tray: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1Z"/>',
+      note: '<path d="M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4"/><path d="M2 6h4M2 10h4M2 14h4M2 18h4"/><path d="M21.4 5.6a2 2 0 0 0-3-3L13 8l-1 4 4-1Z"/>',
+      timer: '<circle cx="12" cy="14" r="8"/><path d="M10 2h4M12 14l3-3"/>',
+      script: '<path d="M15 12h-5M15 8h-5M19 17V5a2 2 0 0 0-2-2H4"/><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/>',
+      home: '<path d="M3 10a2 2 0 0 1 .7-1.5l7-6a2 2 0 0 1 2.6 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/>',
+    };
+    const svg = (name) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
+    const articles = [...document.getElementById("features").content.querySelectorAll("article")];
+    const tabBar = document.getElementById("tabs");
+    const stage = document.getElementById("stage");
+    const tabs = articles.map((a, i) => {
+      const t = document.createElement("button");
+      t.className = "tab";
+      t.type = "button";
+      t.setAttribute("role", "tab");
+      t.innerHTML = `${svg(a.dataset.icon)}<span>${a.dataset.name}</span>`;
+      t.addEventListener("click", () => pick(i));
+      tabBar.append(t);
+      return t;
     });
+    let picked = -1;
     function pick(i, focus) {
+      i = (i + articles.length) % articles.length;
+      if (i === picked) return;
+      picked = i;
       const a = articles[i];
-      tiles.forEach((t, k) => t.setAttribute("aria-pressed", String(k === i)));
-      stage.innerHTML = `<div class="feature-text">${a.innerHTML}</div>
-        <div class="feature-shot well"><img src="${a.dataset.shot}" width="${a.dataset.w}" height="${a.dataset.h}" alt="Tab ${a.dataset.name}" /></div>`;
-      if (focus) {
-        tiles[i].focus();
-        tiles[i].scrollIntoView({ block: "nearest", inline: "nearest", behavior: reduced ? "auto" : "smooth" });
-      }
+      tabs.forEach((t, k) => { t.setAttribute("aria-selected", String(k === i)); t.tabIndex = k === i ? 0 : -1; });
+      const n = (x) => String(x).padStart(2, "0");
+      stage.innerHTML = `
+        <div class="in-text">
+          <div class="count">${n(i + 1)} / ${n(articles.length)} · ${a.dataset.name}</div>
+          ${a.innerHTML}
+          <div class="stage-nav">
+            <button class="glass" type="button" data-step="-1" aria-label="Fitur sebelumnya">${svg("prev")}</button>
+            <button class="glass" type="button" data-step="1" aria-label="Fitur berikutnya">${svg("next")}</button>
+          </div>
+        </div>
+        <div class="shot well"><img class="in-shot" src="${a.dataset.shot}" width="${a.dataset.w}" height="${a.dataset.h}" alt="Tab ${a.dataset.name}" /></div>`;
+      tabs[i].scrollIntoView({ block: "nearest", inline: "center", behavior: reduced ? "auto" : "smooth" });
+      if (focus) tabs[i].focus({ preventScroll: true });
     }
-    pick(0);
-    rail.addEventListener("keydown", (e) => {
-      const i = tiles.indexOf(document.activeElement);
-      if (i < 0) return;
-      if (e.key === "ArrowRight") { e.preventDefault(); pick(Math.min(tiles.length - 1, i + 1), true); }
-      if (e.key === "ArrowLeft") { e.preventDefault(); pick(Math.max(0, i - 1), true); }
+    ICONS.prev = '<path d="m15 18-6-6 6-6"/>';
+    ICONS.next = '<path d="m9 18 6-6-6-6"/>';
+    stage.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-step]");
+      if (b) pick(picked + Number(b.dataset.step));
     });
+    tabBar.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight") { e.preventDefault(); pick(picked + 1, true); }
+      if (e.key === "ArrowLeft") { e.preventDefault(); pick(picked - 1, true); }
+    });
+    // Swipe the screenshot on touch screens.
+    let touchX = null;
+    stage.addEventListener("touchstart", (e) => (touchX = e.touches[0].clientX), { passive: true });
+    stage.addEventListener("touchend", (e) => {
+      if (touchX === null) return;
+      const dx = e.changedTouches[0].clientX - touchX;
+      if (Math.abs(dx) > 50) pick(picked + (dx < 0 ? 1 : -1));
+      touchX = null;
+    });
+    pick(0);
+
+    // ---------- Reveal on scroll ----------
+    const revealer = new IntersectionObserver((entries) => entries.forEach((e) => {
+      if (!e.isIntersecting) return;
+      e.target.classList.add("in");
+      revealer.unobserve(e.target);
+    }), { threshold: 0.12 });
+    document.querySelectorAll(".reveal").forEach((el, i) => { el.style.transitionDelay = (i % 4) * 60 + "ms"; revealer.observe(el); });
 
     // ---------- Top bar: highlight the section in view ----------
-    const segLinks = [...document.querySelectorAll("#seg a")];
-    const spy = new IntersectionObserver((entries) => {
-      entries.forEach((e) => {
-        if (e.isIntersecting) segLinks.forEach((l) => l.classList.toggle("on", l.dataset.for === e.target.id));
-      });
-    }, { rootMargin: "-40% 0px -55% 0px" });
+    const navLinks = [...document.querySelectorAll("#nav a")];
+    const spy = new IntersectionObserver((entries) => entries.forEach((e) => {
+      if (e.isIntersecting) navLinks.forEach((l) => l.classList.toggle("on", l.dataset.for === e.target.id));
+    }), { rootMargin: "-40% 0px -55% 0px" });
     document.querySelectorAll("section[id]").forEach((s) => spy.observe(s));
   </script>
 </body>
