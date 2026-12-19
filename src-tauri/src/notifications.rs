@@ -3,7 +3,13 @@
 //! Reads the toasts in the Windows Action Center through
 //! `UserNotificationListener` (the user allows it once, in Windows' privacy
 //! settings). Its change event only works for packaged apps, so a background
-//! thread polls every two seconds and tells the frontend what is new.
+//! thread polls and tells the frontend what is new.
+//!
+//! Every `GetNotificationsAsync()` call makes the Windows notification service
+//! write to `wpndatabase.db-wal` (tens of MB/s when called every 2 s). So the
+//! thread only reads the database's file metadata on each tick, which writes
+//! nothing, and asks the listener only when that metadata changed. See
+//! `win::poll` for the exact schedule.
 
 use serde::Serialize;
 use std::collections::HashMap;
@@ -16,7 +22,22 @@ pub const EVENT_NEW: &str = "notif://new";
 /// The list or the access status changed.
 pub const EVENT_CHANGED: &str = "notif://changed";
 
-const POLL: std::time::Duration = std::time::Duration::from_secs(2);
+use std::time::Duration;
+
+/// How often the database metadata (size + modified time) is checked.
+const TICK: Duration = Duration::from_secs(2);
+/// Wait after a read before snapshotting the metadata again, so the writes our
+/// own read triggers are not mistaken for a new notification.
+const SETTLE: Duration = Duration::from_millis(500);
+/// Minimum time between two reads of the notification list.
+const MIN_READ_GAP: Duration = Duration::from_secs(5);
+/// A full read this often even without a metadata change (e.g. notifications
+/// cleared from the Action Center in a way the metadata check misses).
+const FULL_READ_EVERY: Duration = Duration::from_secs(60);
+/// Read interval when the database files cannot be inspected.
+const FALLBACK_POLL: Duration = Duration::from_secs(30);
+/// How often the notification access permission is checked again.
+const ACCESS_RECHECK: Duration = Duration::from_secs(60);
 /// A notification older than this is never announced as new (ms).
 const FRESH_MS: i64 = 60_000;
 
@@ -156,7 +177,10 @@ pub fn notif_icon(app_id: String) -> Option<String> {
 
 #[cfg(windows)]
 mod win {
-    use super::{Notif, NotifList, ENABLED, EVENT_CHANGED, EVENT_NEW, FRESH_MS, ICONS, POLL, STATE};
+    use super::{
+        Notif, NotifList, ACCESS_RECHECK, ENABLED, EVENT_CHANGED, EVENT_NEW, FALLBACK_POLL, FRESH_MS, FULL_READ_EVERY,
+        ICONS, MIN_READ_GAP, SETTLE, STATE, TICK,
+    };
     use std::collections::{HashMap, HashSet};
     use std::sync::atomic::Ordering;
     use tauri::{AppHandle, Emitter};
@@ -282,7 +306,69 @@ mod win {
         }
     }
 
+    /// Size and modified time of one file. Reading metadata opens the file
+    /// without read or write access, so it never makes Windows write anything.
+    type FileStamp = (u64, std::time::SystemTime);
+
+    /// Metadata of the notification database (`wpndatabase.db` and its `-wal`).
+    #[derive(PartialEq, Eq)]
+    struct DbStamp {
+        db: FileStamp,
+        wal: Option<FileStamp>,
+    }
+
+    fn file_stamp(path: &std::path::Path) -> Option<FileStamp> {
+        let meta = std::fs::metadata(path).ok()?;
+        Some((meta.len(), meta.modified().ok()?))
+    }
+
+    /// `None` when the database cannot be inspected; the caller then falls back
+    /// to slow polling. A missing `-wal` is normal (after a checkpoint).
+    fn db_stamp() -> Option<DbStamp> {
+        let dir = std::path::PathBuf::from(std::env::var_os("LOCALAPPDATA")?)
+            .join("Microsoft")
+            .join("Windows")
+            .join("Notifications");
+        Some(DbStamp {
+            db: file_stamp(&dir.join("wpndatabase.db"))?,
+            wal: file_stamp(&dir.join("wpndatabase.db-wal")),
+        })
+    }
+
+    /// Reads the notification list. `None` = the read failed or timed out.
+    fn read_list(listener: &UserNotificationListener, known: &mut HashMap<u32, Notif>) -> Option<Vec<Notif>> {
+        listener
+            .GetNotificationsAsync(NotificationKinds::Toast)
+            .ok()
+            .filter(finished)
+            .and_then(|op| op.GetResults().ok())
+            .map(|list| {
+                // Each notification is converted once; later reads only look at its id.
+                let items: Vec<Notif> = list
+                    .into_iter()
+                    .filter_map(|n| {
+                        let id = n.Id().ok()?;
+                        match known.get(&id) {
+                            Some(cached) => Some(cached.clone()),
+                            None => convert(&n),
+                        }
+                    })
+                    .collect();
+                *known = items.iter().map(|n| (n.id, n.clone())).collect();
+                items
+            })
+    }
+
+    /// Schedule, checked every `TICK`:
+    /// - metadata of `wpndatabase.db`/`-wal` changed since the last snapshot ->
+    ///   read, but never sooner than `MIN_READ_GAP` after the previous read;
+    /// - no change for `FULL_READ_EVERY` -> read anyway;
+    /// - database not inspectable -> read every `FALLBACK_POLL`;
+    /// - after a read, wait `SETTLE`, then snapshot the metadata, so writes caused
+    ///   by our own read do not trigger the next one.
+    /// The access permission is checked at start and every `ACCESS_RECHECK`.
     pub fn poll(app: AppHandle) {
+        use std::time::Instant;
         use windows::Win32::System::Com::{CoInitializeEx, COINIT_MULTITHREADED};
         let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
         let listener = match UserNotificationListener::Current() {
@@ -296,43 +382,64 @@ mod win {
         // Notifications already there at start are listed but not announced.
         let mut seen: Option<HashSet<u32>> = None;
         let mut known: HashMap<u32, Notif> = HashMap::new();
+
+        let mut status: &'static str = "unavailable";
+        let mut access_checked: Option<Instant> = None;
+        let mut last_read: Option<Instant> = None;
+        let mut last_stamp: Option<DbStamp> = None;
+        // Something may have changed that the last read did not pick up yet.
+        let mut dirty = true;
+
         loop {
             if !ENABLED.load(Ordering::SeqCst) {
+                // Start over when turned back on: fresh permission check, immediate read.
                 seen = None;
-                std::thread::sleep(POLL);
+                access_checked = None;
+                last_read = None;
+                dirty = true;
+                std::thread::sleep(TICK);
                 continue;
             }
-            let status = access(&listener);
-            let read: Option<Vec<Notif>> = if status == "allowed" {
-                listener
-                    .GetNotificationsAsync(NotificationKinds::Toast)
-                    .ok()
-                    .filter(finished)
-                    .and_then(|op| op.GetResults().ok())
-                    .map(|list| {
-                        // Each notification is read once; later polls only look at its id.
-                        let items: Vec<Notif> = list
-                            .into_iter()
-                            .filter_map(|n| {
-                                let id = n.Id().ok()?;
-                                match known.get(&id) {
-                                    Some(cached) => Some(cached.clone()),
-                                    None => convert(&n),
-                                }
-                            })
-                            .collect();
-                        known = items.iter().map(|n| (n.id, n.clone())).collect();
-                        items
-                    })
-            } else {
-                Some(Vec::new())
+
+            if access_checked.map_or(true, |t| t.elapsed() >= ACCESS_RECHECK) {
+                let next = access(&listener);
+                if next != status {
+                    dirty = true;
+                }
+                status = next;
+                access_checked = Some(Instant::now());
+            }
+
+            let stamp = db_stamp();
+            if stamp.is_some() && stamp != last_stamp {
+                dirty = true;
+            }
+            let due = match last_read.map(|t| t.elapsed()) {
+                None => true,
+                Some(since) if stamp.is_none() => since >= FALLBACK_POLL,
+                Some(since) => (dirty && since >= MIN_READ_GAP) || since >= FULL_READ_EVERY,
             };
-            // A failed or slow read is not "everything was dismissed": trying
-            // again next time keeps old notifications from coming back as new.
+            if !due {
+                std::thread::sleep(TICK);
+                continue;
+            }
+
+            let read = if status == "allowed" { read_list(&listener, &mut known) } else { Some(Vec::new()) };
+            last_read = Some(Instant::now());
+            if status == "allowed" {
+                std::thread::sleep(SETTLE);
+            }
+            last_stamp = db_stamp();
+
+            // A failed or slow read is not "everything was dismissed": keep the
+            // list and try again after MIN_READ_GAP, so old notifications do not
+            // come back as new.
             let Some(mut items) = read else {
-                std::thread::sleep(POLL);
+                dirty = true;
+                std::thread::sleep(TICK);
                 continue;
             };
+            dirty = false;
             items.sort_by(|a, b| b.time.cmp(&a.time));
 
             if let Some(seen) = &seen {
@@ -349,7 +456,7 @@ mod win {
                 seen = Some(items.iter().map(|n| n.id).collect());
             }
             set_state(&app, NotifList { status: status.into(), items });
-            std::thread::sleep(POLL);
+            std::thread::sleep(TICK);
         }
     }
 
