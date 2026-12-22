@@ -26,14 +26,24 @@ use std::time::Duration;
 
 /// How often the database metadata (size + modified time) is checked.
 const TICK: Duration = Duration::from_secs(2);
-/// Wait after a read before snapshotting the metadata again, so the writes our
-/// own read triggers are not mistaken for a new notification.
-const SETTLE: Duration = Duration::from_millis(500);
-/// Minimum time between two reads of the notification list.
+/// After a read the metadata is sampled this often until it stops changing,
+/// so the writes our own read triggers are not mistaken for a new notification.
+const SETTLE_STEP: Duration = Duration::from_millis(500);
+/// The metadata must stay unchanged this long to count as settled.
+const SETTLE_STABLE_FOR: Duration = Duration::from_secs(3);
+/// Give up waiting for it to settle after this long and use the last sample.
+const SETTLE_MAX: Duration = Duration::from_secs(30);
+/// Minimum time between two reads triggered by a metadata change. Doubles
+/// (up to `MAX_READ_GAP`) each time such a read finds nothing new, and resets
+/// when one does.
 const MIN_READ_GAP: Duration = Duration::from_secs(5);
+const MAX_READ_GAP: Duration = Duration::from_secs(120);
+/// How long to wait for `GetNotificationsAsync()`. Cancelling it at 2 s and
+/// asking again 5 s later only made the service redo the same work.
+const LIST_TIMEOUT: Duration = Duration::from_secs(15);
 /// A full read this often even without a metadata change (e.g. notifications
 /// cleared from the Action Center in a way the metadata check misses).
-const FULL_READ_EVERY: Duration = Duration::from_secs(60);
+const FULL_READ_EVERY: Duration = Duration::from_secs(5 * 60);
 /// Read interval when the database files cannot be inspected.
 const FALLBACK_POLL: Duration = Duration::from_secs(30);
 /// How often the notification access permission is checked again.
@@ -179,7 +189,7 @@ pub fn notif_icon(app_id: String) -> Option<String> {
 mod win {
     use super::{
         Notif, NotifList, ACCESS_RECHECK, ENABLED, EVENT_CHANGED, EVENT_NEW, FALLBACK_POLL, FRESH_MS, FULL_READ_EVERY,
-        ICONS, MIN_READ_GAP, SETTLE, STATE, TICK,
+        ICONS, LIST_TIMEOUT, MAX_READ_GAP, MIN_READ_GAP, SETTLE_MAX, SETTLE_STABLE_FOR, SETTLE_STEP, STATE, TICK,
     };
     use std::collections::{HashMap, HashSet};
     use std::sync::atomic::Ordering;
@@ -231,9 +241,14 @@ mod win {
     /// `.get()` never returns for some of them on this thread (opening an
     /// app's logo stream), which used to stall the whole poll.
     fn finished<T: windows::core::Interface>(op: &T) -> bool {
+        finished_within(op, std::time::Duration::from_secs(2))
+    }
+
+    /// Like `finished`, with a custom timeout.
+    fn finished_within<T: windows::core::Interface>(op: &T, timeout: std::time::Duration) -> bool {
         use windows::Foundation::{AsyncStatus, IAsyncInfo};
         let Ok(info) = op.cast::<IAsyncInfo>() else { return false };
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+        let deadline = std::time::Instant::now() + timeout;
         loop {
             match info.Status() {
                 Ok(AsyncStatus::Completed) => return true,
@@ -311,7 +326,7 @@ mod win {
     type FileStamp = (u64, std::time::SystemTime);
 
     /// Metadata of the notification database (`wpndatabase.db` and its `-wal`).
-    #[derive(PartialEq, Eq)]
+    #[derive(Clone, PartialEq, Eq)]
     struct DbStamp {
         db: FileStamp,
         wal: Option<FileStamp>,
@@ -340,7 +355,7 @@ mod win {
         listener
             .GetNotificationsAsync(NotificationKinds::Toast)
             .ok()
-            .filter(finished)
+            .filter(|op| finished_within(op, LIST_TIMEOUT))
             .and_then(|op| op.GetResults().ok())
             .map(|list| {
                 // Each notification is converted once; later reads only look at its id.
@@ -359,14 +374,74 @@ mod win {
             })
     }
 
+    /// Samples the database metadata every `SETTLE_STEP` until it has not
+    /// changed for `SETTLE_STABLE_FOR` (or `SETTLE_MAX` passed). Returns the last
+    /// sample, how long it took, and whether it really settled.
+    fn settle() -> (Option<DbStamp>, std::time::Duration, bool) {
+        use std::time::Instant;
+        let start = Instant::now();
+        let mut last = db_stamp();
+        let mut unchanged_since = Instant::now();
+        loop {
+            std::thread::sleep(SETTLE_STEP);
+            let now = db_stamp();
+            if now != last {
+                last = now;
+                unchanged_since = Instant::now();
+            } else if unchanged_since.elapsed() >= SETTLE_STABLE_FOR {
+                return (last, start.elapsed(), true);
+            }
+            if start.elapsed() >= SETTLE_MAX {
+                return (last, start.elapsed(), false);
+            }
+        }
+    }
+
+    /// Which part of the database changed, for the log.
+    fn changed_part(old: Option<&DbStamp>, new: &DbStamp) -> &'static str {
+        match old {
+            None => "new",
+            Some(old) => match (old.db != new.db, old.wal != new.wal) {
+                (true, true) => "db+wal",
+                (true, false) => "db",
+                (false, true) => "wal",
+                (false, false) => "none",
+            },
+        }
+    }
+
+    /// Why a read happened, for the log and the backoff.
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    enum Reason {
+        First,
+        Dirty,
+        Full,
+        Fallback,
+    }
+
+    impl Reason {
+        fn label(self) -> &'static str {
+            match self {
+                Reason::First => "first",
+                Reason::Dirty => "dirty",
+                Reason::Full => "full",
+                Reason::Fallback => "fallback",
+            }
+        }
+    }
+
     /// Schedule, checked every `TICK`:
-    /// - metadata of `wpndatabase.db`/`-wal` changed since the last snapshot ->
-    ///   read, but never sooner than `MIN_READ_GAP` after the previous read;
+    /// - metadata of `wpndatabase.db`/`-wal` changed since the baseline ->
+    ///   read, but never sooner than the current read gap after the previous
+    ///   read. The gap starts at `MIN_READ_GAP`, doubles (up to `MAX_READ_GAP`)
+    ///   whenever such a read finds no new notification, and resets when one does;
     /// - no change for `FULL_READ_EVERY` -> read anyway;
     /// - database not inspectable -> read every `FALLBACK_POLL`;
-    /// - after a read, wait `SETTLE`, then snapshot the metadata, so writes caused
-    ///   by our own read do not trigger the next one.
+    /// - after a read, wait until the metadata stops changing (see `settle`) and
+    ///   use that as the new baseline, so writes caused by our own read do not
+    ///   trigger the next one.
     /// The access permission is checked at start and every `ACCESS_RECHECK`.
+    /// Every read is logged to stderr with the `[notifications]` prefix.
     pub fn poll(app: AppHandle) {
         use std::time::Instant;
         use windows::Win32::System::Com::{CoInitializeEx, COINIT_MULTITHREADED};
@@ -387,8 +462,12 @@ mod win {
         let mut access_checked: Option<Instant> = None;
         let mut last_read: Option<Instant> = None;
         let mut last_stamp: Option<DbStamp> = None;
+        let mut read_gap = MIN_READ_GAP;
+        let mut read_count: u64 = 0;
         // Something may have changed that the last read did not pick up yet.
         let mut dirty = true;
+        // What made it dirty, for the log.
+        let mut trigger: &'static str = "start";
 
         loop {
             if !ENABLED.load(Ordering::SeqCst) {
@@ -396,7 +475,9 @@ mod win {
                 seen = None;
                 access_checked = None;
                 last_read = None;
+                read_gap = MIN_READ_GAP;
                 dirty = true;
+                trigger = "enabled";
                 std::thread::sleep(TICK);
                 continue;
             }
@@ -404,38 +485,81 @@ mod win {
             if access_checked.map_or(true, |t| t.elapsed() >= ACCESS_RECHECK) {
                 let next = access(&listener);
                 if next != status {
+                    eprintln!("[notifications] access {status} -> {next}");
                     dirty = true;
+                    trigger = "access";
                 }
                 status = next;
                 access_checked = Some(Instant::now());
             }
 
             let stamp = db_stamp();
-            if stamp.is_some() && stamp != last_stamp {
-                dirty = true;
+            if let Some(now) = &stamp {
+                if stamp != last_stamp && !dirty {
+                    trigger = changed_part(last_stamp.as_ref(), now);
+                }
+                if stamp != last_stamp {
+                    dirty = true;
+                }
             }
-            let due = match last_read.map(|t| t.elapsed()) {
-                None => true,
-                Some(since) if stamp.is_none() => since >= FALLBACK_POLL,
-                Some(since) => (dirty && since >= MIN_READ_GAP) || since >= FULL_READ_EVERY,
+            let since = last_read.map(|t| t.elapsed());
+            let reason = match since {
+                None => Some(Reason::First),
+                Some(since) if stamp.is_none() => (since >= FALLBACK_POLL).then_some(Reason::Fallback),
+                Some(since) if dirty && since >= read_gap => Some(Reason::Dirty),
+                Some(since) if since >= FULL_READ_EVERY => Some(Reason::Full),
+                Some(_) => None,
             };
-            if !due {
+            let Some(reason) = reason else {
                 std::thread::sleep(TICK);
                 continue;
+            };
+
+            let read_started = Instant::now();
+            let read = if status == "allowed" { read_list(&listener, &mut known) } else { Some(Vec::new()) };
+            let read_took = read_started.elapsed();
+            last_read = Some(Instant::now());
+            read_count += 1;
+
+            let new_ids = match (&read, &seen) {
+                (Some(items), Some(seen)) => Some(items.iter().filter(|n| !seen.contains(&n.id)).count()),
+                _ => None,
+            };
+            // Backoff for reads a metadata change asked for that found nothing
+            // new (a feedback loop with our own writes would look like that), and
+            // for failed reads, which used to be retried every 5 s for minutes.
+            let gap_before = read_gap;
+            match (&read, new_ids) {
+                (None, _) => read_gap = (read_gap * 2).min(MAX_READ_GAP),
+                (_, Some(0)) if reason == Reason::Dirty => read_gap = (read_gap * 2).min(MAX_READ_GAP),
+                (_, Some(n)) if n > 0 => read_gap = MIN_READ_GAP,
+                _ => {}
             }
 
-            let read = if status == "allowed" { read_list(&listener, &mut known) } else { Some(Vec::new()) };
-            last_read = Some(Instant::now());
-            if status == "allowed" {
-                std::thread::sleep(SETTLE);
-            }
-            last_stamp = db_stamp();
+            let (settled_stamp, settle_took, settled) =
+                if status == "allowed" { settle() } else { (db_stamp(), std::time::Duration::ZERO, true) };
+            last_stamp = settled_stamp;
+
+            eprintln!(
+                "[notifications] read #{read_count} reason={} trigger={} since_prev={} took={:.1}s status={status} items={} new_ids={} gap={}s->{}s settle={:.1}s{}",
+                reason.label(),
+                if reason == Reason::Dirty || reason == Reason::First { trigger } else { "-" },
+                since.map_or("-".to_string(), |d| format!("{:.1}s", d.as_secs_f32())),
+                read_took.as_secs_f32(),
+                read.as_ref().map_or("failed".to_string(), |i| i.len().to_string()),
+                new_ids.map_or("-".to_string(), |n| n.to_string()),
+                gap_before.as_secs(),
+                read_gap.as_secs(),
+                settle_took.as_secs_f32(),
+                if settled { "" } else { " (did not settle)" },
+            );
 
             // A failed or slow read is not "everything was dismissed": keep the
-            // list and try again after MIN_READ_GAP, so old notifications do not
+            // list and try again after the read gap, so old notifications do not
             // come back as new.
             let Some(mut items) = read else {
                 dirty = true;
+                trigger = "retry";
                 std::thread::sleep(TICK);
                 continue;
             };
